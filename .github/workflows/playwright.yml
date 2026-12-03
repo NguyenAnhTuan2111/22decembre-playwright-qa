@@ -1,0 +1,50 @@
+name: Playwright E2E Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  e2e-tests:
+    timeout-minutes: 30
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout QA repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: TypeScript Type Check
+        run: npm run typecheck
+
+      - name: Run Playwright E2E Tests
+        env:
+          BASE_URL: ${{ vars.BASE_URL || 'http://localhost:8000' }}
+          TEST_USER_TOKEN: ${{ secrets.TEST_USER_TOKEN }}
+          TEST_STAFF_TOKEN: ${{ secrets.TEST_STAFF_TOKEN }}
+          TEST_ADMIN_TOKEN: ${{ secrets.TEST_ADMIN_TOKEN }}
+        run: npx playwright test
+
+      - name: Upload Playwright Report & Traces on failure/completion
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14

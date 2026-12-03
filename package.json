@@ -1,0 +1,26 @@
+{
+  "name": "22decembre-playwright-qa",
+  "version": "1.0.0",
+  "description": "Playwright TypeScript E2E Automation Suite (POM) for 22.Decembre Vintage Store",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "playwright",
+    "typescript",
+    "pom",
+    "e2e",
+    "qa"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.59.1",
+    "@types/node": "^25.0.0",
+    "dotenv": "^17.0.0",
+    "typescript": "^5.9.0"
+  }
+}
