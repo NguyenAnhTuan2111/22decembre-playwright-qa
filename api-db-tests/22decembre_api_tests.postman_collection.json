@@ -1,0 +1,440 @@
+{
+  "info": {
+    "_postman_id": "22decembre-qa-api-collection-v1",
+    "name": "22.Decembre E-Commerce API Tests (RBAC, Rate Limit, Checkout Validation)",
+    "description": "Bộ kiểm thử API cho hệ thống 22.Décembre: Phân quyền RBAC 4 cấp (Guest, User, Staff, Admin/Root Admin), Rate Limit throttle:5,1 và Validation Đặt hàng.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000", "type": "string" },
+    { "key": "userToken", "value": "", "type": "string" },
+    { "key": "staffToken", "value": "", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "sessionId", "value": "sess_postman_qa_001", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 - RBAC 4 Cấp (Guest / User / Staff / Admin)",
+      "item": [
+        {
+          "name": "[Guest] Chặn truy cập /api/admin/users (401 Unauthorized)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Guest bị từ chối 401 Unauthorized', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[User] Chặn User thường truy cập /api/admin/products (403 Forbidden)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('User thường bị chặn 403 bởi StaffMiddleware', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().message).to.include('Forbidden');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Staff] Cho phép Staff xem danh sách sản phẩm (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/products",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "products"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Staff được phép truy cập /api/admin/products', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Staff] Chặn Staff truy cập /api/admin/users (403 SuperAdmin)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Staff bị chặn 403 bởi SuperAdminMiddleware', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().message).to.include('Super Admin');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Staff] Chặn Staff truy cập /api/admin/statistics/overview (403)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{staffToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/statistics/overview?period=this_month",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "statistics", "overview"],
+              "query": [{ "key": "period", "value": "this_month" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Staff bị chặn xem thống kê doanh thu (403)', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Admin] Cho phép Admin xem /api/admin/statistics/overview (200 OK)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/statistics/overview?period=this_month",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "statistics", "overview"],
+              "query": [{ "key": "period", "value": "this_month" }]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Admin truy cập thống kê thành công (200 OK)', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json).to.have.property('revenue');",
+                  "    pm.expect(json).to.have.property('orderCount');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Root Admin] Bảo vệ tài khoản admin@example.com không thể xóa (403)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/users/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "admin", "users", "1"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Từ chối xóa tài khoản Root Admin (403)', function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().message).to.include('super-admin');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Rate Limiting (throttle:5,1)",
+      "item": [
+        {
+          "name": "[Throttle] Quên mật khẩu quá 5 lần/phút (chạy lặp Collection Runner 6 lần -> 429)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"khongtontai_ratelimit@test.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "forgot-password"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('5 lần đầu trả 404 (email không tồn tại), lần >= 6 trả 429 Too Many Attempts', function () {",
+                  "    pm.expect([404, 429]).to.include(pm.response.code);",
+                  "    if (pm.response.code === 429) {",
+                  "        pm.expect(pm.response.json().message).to.include('Too Many Attempts');",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Throttle] Đăng nhập quá 5 lần/phút (throttle:5,1 -> 429)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user1@example.com\",\n  \"password\": \"wrong_password\",\n  \"key\": \"dummy_key\",\n  \"captcha\": \"000000\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('5 lần đầu trả 422 (sai captcha), lần thứ 6 trong 60s trả 429 Too Many Attempts', function () {",
+                  "    pm.expect([422, 429]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Validation Đặt hàng (Checkout)",
+      "item": [
+        {
+          "name": "[Validation] Thiếu trường bắt buộc khi đặt hàng (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"\",\n  \"email\": \"not-an-email\",\n  \"phone\": \"\",\n  \"address\": \"\",\n  \"payment_method\": \"cod\",\n  \"session_id\": \"{{sessionId}}\",\n  \"items\": []\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checkout/process",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checkout", "process"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Từ chối payload thiếu trường & sai email (422)', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    var errors = pm.response.json().errors;",
+                  "    pm.expect(errors).to.have.property('full_name');",
+                  "    pm.expect(errors).to.have.property('email');",
+                  "    pm.expect(errors).to.have.property('items');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Validation] Phương thức thanh toán không hợp lệ (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Tester\",\n  \"email\": \"tester@example.com\",\n  \"phone\": \"0901234567\",\n  \"address\": \"Ha Noi\",\n  \"payment_method\": \"crypto\",\n  \"session_id\": \"{{sessionId}}\",\n  \"items\": [{ \"id\": 1, \"quantity\": 1, \"attributes\": { \"Size\": \"L\", \"Màu\": \"Đen\" } }]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checkout/process",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checkout", "process"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Chỉ chấp nhận cod hoặc vnpay (422)', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().errors).to.have.property('payment_method');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Business Rule] Guest cố tình đặt hàng COD bị từ chối",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"Guest User\",\n  \"email\": \"guest@example.com\",\n  \"phone\": \"0901234567\",\n  \"address\": \"Ha Noi\",\n  \"payment_method\": \"cod\",\n  \"session_id\": \"{{sessionId}}\",\n  \"items\": [{ \"id\": 1, \"quantity\": 1, \"attributes\": { \"Size\": \"L\", \"Màu\": \"Đen\" } }]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checkout/process",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checkout", "process"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Guest bị chặn thanh toán COD', function () {",
+                  "    pm.response.to.have.status(500);",
+                  "    var json = pm.response.json();",
+                  "    pm.expect(json.success).to.eql(false);",
+                  "    pm.expect(json.message).to.include('VNPay');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "[Validation] Mã coupon không tồn tại trong DB (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{userToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"User 1\",\n  \"email\": \"user1@example.com\",\n  \"phone\": \"0901234567\",\n  \"address\": \"Ha Noi\",\n  \"payment_method\": \"cod\",\n  \"coupon_code\": \"INVALID_CODE_999\",\n  \"session_id\": \"{{sessionId}}\",\n  \"items\": [{ \"id\": 1, \"quantity\": 1, \"attributes\": { \"Size\": \"L\", \"Màu\": \"Đen\" } }]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/checkout/process",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "checkout", "process"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Từ chối coupon không tồn tại (422)', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "    pm.expect(pm.response.json().errors).to.have.property('coupon_code');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

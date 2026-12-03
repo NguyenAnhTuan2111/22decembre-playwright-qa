@@ -10,6 +10,11 @@ Repository kiểm thử tự động End-to-End (E2E) cho hệ thống thương 
 22decembre-playwright-qa/
 ├── .github/workflows/
 │   └── playwright.yml          # Pipeline CI/CD chạy test & lưu artifact report/trace
+├── api-db-tests/
+│   ├── 22decembre_api_tests.postman_collection.json # Bộ test API RBAC 4 cấp, throttle:5,1 & validation đặt hàng
+│   └── mysql_verification.sql  # Script SQL đối soát mã hóa PII, giá snapshot & đồng bộ tồn kho
+├── docs/
+│   └── playwright-report.png   # Ảnh chụp màn hình báo cáo Playwright HTML Report
 ├── pages/
 │   ├── BasePage.ts             # Hàm dùng chung + xử lý popup SweetAlert2 (.swal2-*)
 │   ├── SearchPage.ts           # Tìm kiếm từ Header & trang /search
@@ -68,3 +73,22 @@ npm test
 # 5. Xem báo cáo HTML
 npm run report
 ```
+
+---
+
+## 4. Kết quả Playwright HTML Report
+
+![Playwright HTML Report](docs/playwright-report.png)
+
+> Kết quả chạy trên `http://localhost:8000`: **14 passed**, **2 skipped** (các case yêu cầu biến môi trường `TEST_USER_TOKEN` / `TEST_STAFF_TOKEN`), **0 failed** (14.9s).
+
+---
+
+## 5. Kiểm thử API (Postman) & Đối soát Dữ liệu (MySQL)
+
+- **Postman Collection:** Import file [`api-db-tests/22decembre_api_tests.postman_collection.json`](api-db-tests/22decembre_api_tests.postman_collection.json) vào Postman, cấu hình các biến `baseUrl`, `userToken`, `staffToken`, `adminToken` và chạy qua Collection Runner để kiểm tra:
+  - Phân quyền RBAC 4 cấp (`Guest` → `401`, `User` → `403`, `Staff` → `200`/`403` SuperAdmin, `Admin` → `200`, bảo vệ Root Admin `403`).
+  - Giới hạn tần suất `throttle:5,1` trên `/api/forgot-password` và `/api/login` (`429 Too Many Attempts` ở request thứ 6 trong 1 phút).
+  - Validation đặt hàng `/api/checkout/process` (`422` thiếu trường/sai email/sai coupon/sai `payment_method`, chặn Guest đặt COD).
+- **MySQL Verification:** Chạy file [`api-db-tests/mysql_verification.sql`](api-db-tests/mysql_verification.sql) trên database `laravel_app` để đối soát mã hóa AES-256 (`users.phone`, `users.address`), toàn vẹn giá snapshot (`order_items`), đồng bộ tồn kho (`products.stock_quantity` vs `SUM(product_variants.quantity)`) và schema/enum thực tế.
+
